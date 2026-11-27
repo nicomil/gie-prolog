@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIE – Generic Inferential Engine</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f4ee; --panel: #fffdf8; --ink: #1f2328; --muted: #646b73;
+    --line: #d9d4c7; --accent: #1f6f5c; --accent-ink: #fff; --bar: #cfe6df;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181b; --panel: #1d2125; --ink: #e8e6e1; --muted: #9aa1a8;
+      --line: #343a40; --accent: #58c2a6; --accent-ink: #0d1512; --bar: #24443c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header, main { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 32px; padding-bottom: 8px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; text-wrap: balance; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  p { margin: 0 0 12px; }
+  .lead { color: var(--muted); max-width: 70ch; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding-bottom: 48px; }
+  @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  label { display: block; font-size: .875rem; color: var(--muted); margin-bottom: 4px; }
+  select, textarea, input, button { font: inherit; color: inherit; }
+  select, textarea, input[type=number] { width: 100%; background: var(--bg); border: 1px solid var(--line);
+         border-radius: 6px; padding: 8px; }
+  textarea { height: 420px; resize: vertical; white-space: pre; overflow: auto;
+             font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .row { display: flex; gap: 12px; align-items: end; margin: 12px 0; flex-wrap: wrap; }
+  .row > div { flex: 1 1 120px; }
+  button { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 16px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible
+    { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .question { font-size: 1.25rem; font-weight: 600; margin-bottom: 12px; }
+  .why { border-left: 3px solid var(--accent); padding-left: 12px; color: var(--muted); }
+  ol, ul { margin: 0; padding: 0; list-style: none; }
+  .answers li { color: var(--muted); font-size: .875rem; }
+  .conclusions li { padding: 10px 0; border-top: 1px solid var(--line); }
+  .conclusions li:first-child { border-top: 0; }
+  .head { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .num { font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: var(--bar); border-radius: 3px; margin: 6px 0; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); }
+  .reason { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+  .asked .head { font-weight: 400; }
+  .error { color: #b3261e; white-space: pre-wrap; }
+  @media (prefers-color-scheme: dark) { .error { color: #ffb4ab; } }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--muted); font-size: .875rem; }
+  pre { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-height: 260px;
+        overflow: auto; background: var(--bg); padding: 8px; border-radius: 6px; margin: 8px 0 0; }
+  footer { max-width: 1100px; margin: 0 auto; padding: 0 20px 32px; color: var(--muted); font-size: .875rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>GIE – Generic Inferential Engine</h1>
+  <p class="lead">Un motore inferenziale forward chaining scritto in Prolog nel 2013 come progetto d'esame di
+  Intelligenza Artificiale. Qui gira nel tuo browser, compilato in WebAssembly: parte dai fatti, applica le regole,
+  ti fa solo le domande che servono e spiega ogni conclusione.</p>
+</header>
+<main>
+  <section>
+    <h2>Base di conoscenza</h2>
+    <label for="kbSelect">Esempio</label>
+    <select id="kbSelect">
+      <option value="gie_wifi_kb.pl">Internet non va (diagnosi con domande)</option>
+      <option value="gie_kb.pl">Parentela (originale, 5 regole)</option>
+      <option value="gie_SEDUCE_kb.pl">SEDUCE – linguaggio del corpo (originale, 104 regole)</option>
+    </select>
+    <div class="row">
+      <div>
+        <label for="threshold">Soglia per fare una domanda (0–1)</label>
+        <input id="threshold" type="number" min="0" max="1" step="0.1" value="0.5">
+      </div>
+      <button id="run" class="primary" disabled>Avvia l'inferenza</button>
+    </div>
+    <label for="kb">Fatti e regole (modificabili)</label>
+    <textarea id="kb" spellcheck="false"></textarea>
+  </section>
+  <section aria-live="polite">
+    <h2 id="outTitle">Esito</h2>
+    <div id="out"><p class="lead">Carico il motore…</p></div>
+    <ul id="answers" class="answers"></ul>
+    <details id="logBox" hidden>
+      <summary>Cosa ha scritto il motore durante l'ultimo giro</summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+</main>
+<footer>
+  Il motore è quello originale, con poche correzioni documentate nel
+  <a href="https://github.com/nicomil/gie-prolog">repository</a>. L'esecuzione avviene tutta nel browser grazie a
+  <a href="https://www.swi-prolog.org/">SWI-Prolog</a> in WebAssembly.
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/swipl-wasm@8.3.1/dist/swipl/swipl-bundle.js"></script>
+<script>
+const ENGINE = ['gie_start.pl', 'gie_forward.pl', 'gie_cond.pl', 'gie_utility.pl',
+                'gie_indexing.pl', 'gie_confl.pl', 'gie_expl.pl', 'gie_api.pl'];
+const $ = id => document.getElementById(id);
+let prolog, answers = [];
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+async function fetchText(file) {
+  const res = await fetch('gie/' + file);
+  if (!res.ok) throw new Error(`Non riesco a leggere gie/${file} (${res.status})`);
+  return res.text();
+}
+
+async function loadKb() {
+  $('kb').value = await fetchText($('kbSelect').value);
+  reset();
+}
+
+function reset() {
+  answers = [];
+  $('answers').replaceChildren();
+  $('logBox').hidden = true;
+  $('out').replaceChildren(el('p', { className: 'lead' },
+    'Premi «Avvia l\'inferenza». Puoi cambiare fatti e regole prima di partire.'));
+}
+
+// Ogni giro riparte da zero con le risposte date finora: il motore si ferma alla prima domanda senza risposta.
+function run() {
+  const out = prolog.query('gie_web(Kb, Ans, T, Out)', {
+    Kb: $('kb').value,
+    Ans: '[' + answers.map(a => a.term).join(',') + ']',
+    T: Math.min(1, Math.max(0, Number($('threshold').value) || 0.5)),
+  }).once().Out;
+  const status = String(out.status);
+  $('log').textContent = out.log ? String(out.log) : '';
+  $('logBox').hidden = !out.log;
+  $('answers').replaceChildren(...answers.map(a => el('li', {}, a.text)));
+  $('outTitle').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (status === 'ask') showQuestion(out);
+  else if (status === 'done') showConclusions(out.conclusions);
+  else $('out').replaceChildren(el('p', { className: 'error' }, String(out.message)));
+}
+
+function showQuestion(out) {
+  const key = String(out.key), label = String(out.question);
+  const slider = el('input', { type: 'range', min: 0.1, max: 1, step: 0.1, value: 1, id: 'conf' });
+  const confOut = el('span', { className: 'num' }, '1.0');
+  slider.oninput = () => { confOut.textContent = Number(slider.value).toFixed(1); };
+  const why = el('p', { className: 'why', hidden: true },
+    'Serve per sapere: ' + out.why.map(String).join(' → '));
+  const answer = (term, text) => { answers.push({ term, text }); run(); };
+  $('out').replaceChildren(
+    el('p', { className: 'lead' }, 'Il motore ha una regola soddisfatta a metà e gli manca un fatto:'),
+    el('p', { className: 'question' }, label + '?'),
+    el('label', { htmlFor: 'conf' }, 'Se sì, quanto ne sei sicuro: ', confOut),
+    slider,
+    el('div', { className: 'row' },
+      el('button', { className: 'primary',
+        onclick: () => answer(`${key}-yes(${slider.value})`, `${label}: sì (${Number(slider.value).toFixed(1)})`) }, 'Sì'),
+      el('button', { onclick: () => answer(`${key}-no`, `${label}: no`) }, 'No'),
+      el('button', { onclick: () => { why.hidden = !why.hidden; } }, 'Perché me lo chiedi?')),
+    why);
+}
+
+function showConclusions(list) {
+  if (!list.length) {
+    $('out').replaceChildren(el('p', {}, 'Nessuna conclusione: con questi fatti non scatta alcuna regola.'));
+    return;
+  }
+  $('out').replaceChildren(
+    el('p', { className: 'lead' }, 'Fatti derivati, nell\'ordine in cui il motore li ha ottenuti. ' +
+      'Il numero è la certezza; sotto, la regola che li ha prodotti.'),
+    el('ol', { className: 'conclusions' }, ...list.map(c => {
+      const bar = el('span');
+      bar.style.width = (c.certainty * 100) + '%';
+      return el('li', { className: c.asked ? 'asked' : '' },
+        el('div', { className: 'head' }, el('span', {}, String(c.fact)),
+          el('span', { className: 'num' }, c.certainty.toFixed(2))),
+        el('div', { className: 'bar' }, bar),
+        el('div', { className: 'reason' }, String(c.why)));
+    })));
+}
+
+(async () => {
+  try {
+    const swipl = await SWIPL({ arguments: ['-q'], print: () => {}, printErr: () => {} });
+    swipl.FS.mkdir('/gie');
+    const sources = await Promise.all(ENGINE.map(fetchText));
+    ENGINE.forEach((file, i) => swipl.FS.writeFile('/gie/' + file, sources[i]));
+    prolog = swipl.prolog;
+    if (!prolog.call("consult('/gie/gie_api.pl')")) throw new Error('Il motore non si è caricato.');
+    await loadKb();
+    $('run').disabled = false;
+    $('run').onclick = () => { answers = []; run(); };
+    $('kbSelect').onchange = loadKb;
+    $('kb').oninput = reset;
+  } catch (e) {
+    $('out').replaceChildren(el('p', { className: 'error' }, 'Errore: ' + e.message +
+      '\nLa pagina va aperta da un server web, non come file: python3 -m http.server'));
+  }
+})();
+</script>
+</body>
+</html>

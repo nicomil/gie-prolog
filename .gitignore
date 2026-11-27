@@ -1,0 +1,6 @@
+.DS_Store
+~$*
+
+# restano solo in locale: relazioni PDF e sperimentazione ILP
+docs/
+ilp/
